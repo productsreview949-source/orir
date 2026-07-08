@@ -61,6 +61,8 @@ export interface InstanceExperimentalSettings {
   enableIssueGraphLivenessAutoRecovery: boolean;
   enableWorkspaceBranchReconcileForward: boolean;
   issueGraphLivenessAutoRecoveryLookbackHours: number;
+  enableStrandedIssueRecovery: boolean;
+  enableIssueProductivityReview: boolean;
 }
 
 export interface InstanceSettings {
