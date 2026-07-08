@@ -1902,8 +1902,12 @@ export function recoveryService(db: Db, deps: { enqueueWakeup: RecoveryWakeup })
   async function scanSilentActiveRuns(opts?: { now?: Date; companyId?: string }) {
     const now = opts?.now ?? new Date();
     const suspicionBefore = new Date(now.getTime() - ACTIVE_RUN_OUTPUT_SUSPICION_THRESHOLD_MS);
+    // Narrow projection: the candidate poll only needs id + companyId to run the cheap quiet-decision
+    // guard below. Selecting the full row detoasts heavy TOAST columns (contextSnapshot, resultJson,
+    // logStore, usageJson, ...) for every running row on every scan. The heavy columns are re-fetched
+    // by id only for candidates that survive the guard and are actually evaluated.
     const candidates = await db
-      .select()
+      .select({ id: heartbeatRuns.id, companyId: heartbeatRuns.companyId })
       .from(heartbeatRuns)
       .where(
         and(
@@ -1926,9 +1930,21 @@ export function recoveryService(db: Db, deps: { enqueueWakeup: RecoveryWakeup })
       evaluationIssueIds: [] as string[],
     };
 
-    for (const run of candidates) {
-      if (await latestActiveOutputQuietUntilDecision(run.companyId, run.id, now)) {
+    for (const candidate of candidates) {
+      if (await latestActiveOutputQuietUntilDecision(candidate.companyId, candidate.id, now)) {
         result.snoozed += 1;
+        continue;
+      }
+      // Re-fetch the full row (heavy TOAST columns) only for candidates that survive the cheap
+      // quiet-decision guard; createOrUpdateStaleRunEvaluation and its helpers read contextSnapshot,
+      // resultJson, and other TOAST columns. If the run vanished since the poll, skip it.
+      const [run] = await db
+        .select()
+        .from(heartbeatRuns)
+        .where(eq(heartbeatRuns.id, candidate.id))
+        .limit(1);
+      if (!run) {
+        result.skipped += 1;
         continue;
       }
       const outcome = await createOrUpdateStaleRunEvaluation({ run, now });
