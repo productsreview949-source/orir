@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import {
   agents,
   agentWakeupRequests,
+  agentRuntimeState,
   companies,
   createDb,
   heartbeatRuns,
