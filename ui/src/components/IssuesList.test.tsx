@@ -72,7 +72,10 @@ vi.mock("@/lib/router", () => ({
 }));
 
 vi.mock("../api/issues", () => ({
-  issuesApi: mockIssuesApi,
+  issuesApi: {
+    ...mockIssuesApi,
+    listCompact: mockIssuesApi.list,
+  },
 }));
 
 vi.mock("../api/auth", () => ({
@@ -80,6 +83,10 @@ vi.mock("../api/auth", () => ({
 }));
 
 vi.mock("../api/access", () => ({
+  accessApi: mockAccessApi,
+}));
+
+vi.mock("@/api/access", () => ({
   accessApi: mockAccessApi,
 }));
 
@@ -468,8 +475,8 @@ describe("IssuesList", () => {
       expect(mockIssuesApi.list).toHaveBeenCalledWith("company-1", {
         q: "server",
         projectId: undefined,
-        limit: 200,
-      });
+        limit: 100,
+      }, { signal: expect.any(AbortSignal) });
       expect(container.textContent).toContain("Server result");
       expect(container.textContent).not.toContain("Local issue");
     });
@@ -503,8 +510,8 @@ describe("IssuesList", () => {
         q: "server",
         projectId: undefined,
         parentId: "parent-1",
-        limit: 200,
-      });
+        limit: 100,
+      }, { signal: expect.any(AbortSignal) });
       expect(container.textContent).toContain("Server result");
       expect(container.textContent).not.toContain("Local issue");
     });
@@ -1062,7 +1069,7 @@ describe("IssuesList", () => {
   });
 
   it("shows a refinement hint when search results hit the live search cap", async () => {
-    const serverIssues = Array.from({ length: 200 }, (_, index) =>
+    const serverIssues = Array.from({ length: 100 }, (_, index) =>
       createIssue({
         id: `issue-${index + 1}`,
         identifier: `PAP-${index + 1}`,
@@ -1089,7 +1096,7 @@ describe("IssuesList", () => {
     );
 
     await waitForMicrotaskAssertion(() => {
-      expect(container.textContent).toContain("Showing up to 200 matches. Refine the search to narrow further.");
+      expect(container.textContent).toContain("Showing up to 100 matches. Refine the search to narrow further.");
     });
 
     act(() => {
@@ -1140,14 +1147,14 @@ describe("IssuesList", () => {
     await waitForAssertion(() => {
       expect(mockIssuesApi.list).toHaveBeenCalledWith("company-1", expect.objectContaining({
         status: "backlog",
-        limit: 200,
+        limit: 100,
         includeRoutineExecutions: true,
-      }));
+      }), { signal: expect.any(AbortSignal) });
       expect(mockIssuesApi.list).toHaveBeenCalledWith("company-1", expect.objectContaining({
         status: "done",
-        limit: 200,
+        limit: 100,
         includeRoutineExecutions: true,
-      }));
+      }), { signal: expect.any(AbortSignal) });
       expect(mockKanbanBoard).toHaveBeenLastCalledWith(expect.objectContaining({
         issues: expect.arrayContaining([
           expect.objectContaining({ id: "issue-backlog" }),
@@ -1274,7 +1281,7 @@ describe("IssuesList", () => {
       JSON.stringify({ viewMode: "board" }),
     );
 
-    const cappedBacklogIssues = Array.from({ length: 200 }, (_, index) =>
+    const cappedBacklogIssues = Array.from({ length: 100 }, (_, index) =>
       createIssue({
         id: `issue-backlog-${index + 1}`,
         identifier: `PAP-${index + 1}`,
@@ -1300,7 +1307,7 @@ describe("IssuesList", () => {
     );
 
     await waitForAssertion(() => {
-      expect(container.textContent).toContain("Some board columns are showing up to 200 tasks. Refine filters or search to reveal the rest.");
+      expect(container.textContent).toContain("Some board columns are showing up to 100 tasks. Refine filters or search to reveal the rest.");
     });
 
     act(() => {
